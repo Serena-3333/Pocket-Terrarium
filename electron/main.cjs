@@ -23,8 +23,15 @@ function save() {
 function fit(pet, saved) {
   const valid = saved && ["x","y","width","height"].every(k => Number.isInteger(saved[k]));
   const area = (valid ? screen.getDisplayMatching(saved) : screen.getPrimaryDisplay()).workArea;
-  const width = Math.min(area.width, pet ? 348 : Math.max(940, valid ? saved.width : 1420));
-  const height = Math.min(area.height, pet ? 444 : Math.max(610, valid ? saved.height : 880));
+  const width = Math.min(area.width, pet ? 272 : Math.max(940, valid ? saved.width : 1420));
+  const height = Math.min(area.height, pet ? 368 : Math.max(610, valid ? saved.height : 880));
+  // Keep a previously docked jar against the same screen edges after resizing.
+  if (pet && valid && (saved.width !== width || saved.height !== height)) {
+    const right = saved.x + saved.width > area.x + area.width / 2;
+    const bottom = saved.y + saved.height > area.y + area.height / 2;
+    saved = { ...saved, x: saved.x + (right ? saved.width - width : 0),
+      y: saved.y + (bottom ? saved.height - height : 0) };
+  }
   const limit = (v, start, length) => Math.round(Math.min(start + length, Math.max(start, v)));
   return { width, height,
     x: limit(valid ? saved.x : area.x + (area.width - width) * (pet ? 1 : .5), area.x, area.width - width),
