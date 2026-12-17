@@ -19,6 +19,7 @@ export function batchPlant(root, ghost) {
       first.material,
       sources.length,
     );
+    mesh.userData.sources = sources;
     mesh.castShadow = !ghost;
     mesh.receiveShadow = true;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

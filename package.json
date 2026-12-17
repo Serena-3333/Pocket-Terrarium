@@ -1,7 +1,7 @@
 {
-  "name": "pocket-terrarium",
+  "name": "pocket-terrarium-desktop",
   "private": true,
-  "version": "2.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -11,16 +11,21 @@
     "test:browser": "node tests/browser.mjs",
     "test:layout": "node tests/layout.mjs",
     "test:performance": "node tests/performance.mjs",
-    "test:production": "node tests/production.mjs"
+    "test:production": "node tests/production.mjs",
+    "desktop": "npm run build && electron .",
+    "mac": "npm run build && node scripts/package-mac.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"
   },
   "devDependencies": {
     "vite": "^7.1.0",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "electron": "45.8.1"
   },
   "engines": {
-    "node": ">=20.19.0"
-  }
+    "node": ">=22.12.0"
+  },
+  "productName": "Pocket Terrarium",
+  "main": "electron/main.cjs"
 }

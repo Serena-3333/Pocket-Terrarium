@@ -120,6 +120,7 @@ export function createPlant(species, { ghost = false } = {}) {
     wide = false,
   ) {
     const pivot = new THREE.Group();
+    pivot.userData.blade = true;
     pivot.position.copy(position);
     pivot.rotation.z = angle;
     parent.add(pivot);
@@ -314,11 +315,19 @@ const yellow = new THREE.Color(0xb69c4f);
 const deadBrown = new THREE.Color(0x896249);
 // Growth changes structure; health temporarily changes vigor and posture.
 // Both are visual projections of the simulation, never inputs to its rules.
-export function animatePlant(root, plant, dt, { instant = false } = {}) {
+export function animatePlant(root, plant, dt, { instant = false, motion = null } = {}) {
   const d = root.userData;
+  const active = motion || d.wasMoving;
+  d.wasMoving = !!motion;
+  const sleeping = !!plant.sleeping;
+  const beforeSleep = d.sleep || 0;
+  d.sleep = instant ? Number(sleeping) : THREE.MathUtils.lerp(beforeSleep, Number(sleeping), 1 - Math.exp(-dt * 5));
+  if (Math.abs(d.sleep - Number(sleeping)) < .002) d.sleep = Number(sleeping);
+  root.rotation.z = motion ? -motion.lean * motion.amplitude : 0;
+  root.rotation.x = motion ? -.16 * motion.y * motion.amplitude : 0;
   if (d.targetHealth !== plant.health || d.targetGrowth !== plant.growth || d.targetDead !== !!plant.dead) {
     const growing =
-      d.targetGrowth !== undefined && plant.growth > d.targetGrowth;
+      d.targetGrowth !== undefined && plant.growth > d.targetGrowth + .1;
     d.transition = {
       health: d.visualHealth,
       growth: d.visualGrowth,
@@ -356,7 +365,7 @@ export function animatePlant(root, plant, dt, { instant = false } = {}) {
       d.appear *
       (1 + pulse * 0.035),
   );
-  root.scale.y *= 1 - d.visualDead * 0.4;
+  root.scale.y *= (1 - d.visualDead * 0.4 - .24 * d.sleep) * (1 - (motion ? motion.squash * motion.amplitude : 0));
   root.scale.x *= 1 - d.visualDead * 0.12;
   root.scale.z *= 1 - d.visualDead * 0.12;
   d.halo.visible = pulse > 0.001;
@@ -366,7 +375,7 @@ export function animatePlant(root, plant, dt, { instant = false } = {}) {
     Math.abs(beforeHealth - d.visualHealth) +
       Math.abs(beforeGrowth - d.visualGrowth) + Math.abs(beforeDead - d.visualDead) >
     0.00001;
-  if (!changed && d.poseReady)
+  if (!changed && !active && beforeSleep === d.sleep && d.poseReady)
     return Math.abs(beforeAppear - d.appear) > 0.00001;
   d.poseReady = true;
   const stress = THREE.MathUtils.clamp((70 - d.visualHealth) / 65, 0, 1);
@@ -379,11 +388,25 @@ export function animatePlant(root, plant, dt, { instant = false } = {}) {
   };
   for (const { object, threshold } of d.growthParts)
     object.scale.setScalar(unfold(threshold));
+  let phase = 0;
   for (const l of d.leaves) {
     if (l.quaternion) {
       l.pivot.quaternion.copy(l.quaternion);
       l.pivot.rotateZ(-stress * 0.4 - d.visualDead * 0.55);
     } else l.pivot.rotation.z = l.angle - stress * 0.55 - d.visualDead * 0.55;
+    // Restore resting yaw/roll before applying transient, non-accumulating motion.
+    if (!l.quaternion) {
+      l.yaw ??= l.pivot.rotation.y;
+      l.pivot.rotation.x = 0;
+      l.pivot.rotation.y = l.yaw;
+    }
+    if (d.sleep) l.pivot.rotateZ(-.32 * d.sleep);
+    if (motion) {
+      const ripple = Math.sin(phase++ * 2.4 + motion.age * 9) * motion.wind;
+      const pick = motion.pivot === l.pivot;
+      l.pivot.rotateZ(motion.amplitude * (ripple * .68 + (pick ? motion.y : 0)));
+      l.pivot.rotateY(motion.amplitude * (ripple * .39 + (pick ? motion.x : 0)));
+    }
     l.pivot.scale.setScalar(unfold(l.unfurlAt));
   }
   d.updateBatches();
@@ -393,7 +416,7 @@ export function animatePlant(root, plant, dt, { instant = false } = {}) {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
   });
-  return true;
+  return changed || beforeSleep !== d.sleep || Math.abs(beforeAppear - d.appear) > .00001;
 }
 export function disposePlant(root) {
   root.traverse((o) => {

@@ -8,6 +8,7 @@ import {
   disposePlant,
   createThumbnails,
 } from "./plantFactory.js";
+import { createBreeze } from "./breeze.js";
 import { createLamp } from "./lamp.js";
 import { createWateringCan } from "./wateringCan.js";
 import { createHoverOutline } from "./hoverOutline.js";
@@ -16,7 +17,7 @@ export function createScene(container, getState) {
     renderer = new THREE.WebGLRenderer({
       antialias: devicePixelRatio < 2,
       alpha: true,
-      powerPreference: "high-performance",
+      powerPreference: "default",
     });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0xf9f5dc, 0);
@@ -116,6 +117,8 @@ export function createScene(container, getState) {
     last = performance.now(),
     orbitActive = false;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let mini = false, slowTimer, studioPose;
+  const breeze = createBreeze(invalidate, reducedMotion);
   const aimLabel = container.querySelector("#light-handle");
   const labelPoint = new THREE.Vector3();
   const waterOutline = createHoverOutline(wateringCan.group);
@@ -147,6 +150,7 @@ export function createScene(container, getState) {
     viewPoint = new THREE.Vector3(),
     cameraRotation = new THREE.Matrix4();
   function fitComposition() {
+    if (mini) return;
     if (!framePoints) {
       scene.updateMatrixWorld(true);
       framePoints = [];
@@ -184,7 +188,8 @@ export function createScene(container, getState) {
   }
   function invalidate(duration = 350) {
     until = Math.max(until, performance.now() + duration);
-    if (!frame && alive) {
+    clearTimeout(slowTimer);
+    if (!frame && alive && !document.hidden) {
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }
@@ -245,6 +250,7 @@ export function createScene(container, getState) {
             Math.max(1, 1.3 / camera.aspect),
         ),
     );
+    if (mini) camera.fov = 33;
     camera.updateProjectionMatrix();
     invalidate();
   }
@@ -264,6 +270,7 @@ export function createScene(container, getState) {
       alpha = reducedMotion ? 1 : 1 - Math.exp(-dt * 10);
     last = now;
     const state = getState();
+    breeze.step(now);
     let plantsAnimating = false;
     for (const plant of state.plants) {
       const model = plants.get(plant.id);
@@ -273,16 +280,20 @@ export function createScene(container, getState) {
       const moving = model.position.distanceToSquared(target) > 0.00000001;
       if (moving) model.position.lerp(target, alpha);
       model.visible = plant.id !== hiddenPlant;
+      const motion = breeze.pose(plant, now);
       const changing = animatePlant(model, plant, frameTime / 1000, {
-        instant: reducedMotion,
+        instant: reducedMotion, motion,
       });
-      if (changing && hoveredPlant === plant.id) plantOutlines.get(plant.id)?.sync();
+      if ((changing || motion || model.userData.lastMotion) && hoveredPlant === plant.id) plantOutlines.get(plant.id)?.sync();
+      model.userData.lastMotion = !!motion;
       plantsAnimating ||= changing || moving;
       if (changing || moving) renderer.shadowMap.needsUpdate = true;
     }
     if (wateringCan.moving || wateringCan.pouring)
       renderer.shadowMap.needsUpdate = true;
     wateringCan.animate(now / 1000, alpha);
+    wateringCan.group.visible = !mini || wateringCan.pouring || wateringCan.footprint.mesh.visible;
+    if (mini) lamp.footprint.mesh.visible = tool === "lamp" && state.lamp.power > 0;
     controls.update();
     fitComposition();
     renderer.render(scene, camera);
@@ -295,7 +306,11 @@ export function createScene(container, getState) {
       wateringCan.moving
     )
       frame = requestAnimationFrame(tick);
-    else frame = 0;
+    else if (breeze.moving && !breeze.slow) frame = requestAnimationFrame(tick);
+    else {
+      frame = 0;
+      if (breeze.moving) slowTimer = setTimeout(() => invalidate(0), 48);
+    }
   }
   const onVisibility = () => {
     if (!document.hidden) invalidate();
@@ -314,6 +329,30 @@ export function createScene(container, getState) {
     thumbnails,
     sync,
     invalidate,
+    breeze,
+    get mini() { return mini; },
+    setMini(value) {
+      if (mini === value) return;
+      mini = value;
+      breeze.idle(mini);
+      lamp.group.visible = floor.visible = !mini;
+      lamp.update(getState().lamp);
+      renderer.shadowMap.needsUpdate = true;
+      controls.enabled = !mini;
+      controls.enableZoom = !mini;
+      if (mini) {
+        studioPose = { position: camera.position.clone(), target: controls.target.clone() };
+        controls.minDistance = 5;
+        controls.target.set(0, 1.14, 0);
+        camera.position.set(1.53, 3.62, 5.26);
+      } else {
+        camera.position.copy(studioPose.position);
+        controls.target.copy(studioPose.target);
+      }
+      controls.update();
+      camera.updateMatrixWorld();
+      resize();
+    },
     studioLights: [hemisphere, key],
     setPlantHover(id) {
       if (!plants.has(id)) id = null;
@@ -407,6 +446,8 @@ export function createScene(container, getState) {
     },
     dispose() {
       alive = false;
+      clearTimeout(slowTimer);
+      breeze.idle(false);
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.removeEventListener("start", onOrbitStart);

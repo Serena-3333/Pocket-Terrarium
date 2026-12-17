@@ -128,7 +128,7 @@ export function createInteractions(
   }
   function showHover(e) {
     hoverFrame = 0;
-    if (drag || isBusy() || !world.controls.enabled) return;
+    if (world.mini || drag || isBusy() || !world.controls.enabled) return;
     if (e.buttons & 2) {
       clearHover();
       return;
@@ -225,7 +225,7 @@ export function createInteractions(
     world.clearPreview();
     ui.hidePreview();
     cursor.hidden = true;
-    world.controls.enabled = true;
+    world.controls.enabled = !world.mini;
     lightHandle.classList.remove("dragging");
     canvas.style.cursor = "default";
   }
@@ -321,6 +321,7 @@ export function createInteractions(
     );
   }
   function onSceneDown(e) {
+    if (world.mini) return;
     if (e.button !== 0) return;
     if (isBusy()) {
       e.stopImmediatePropagation();
@@ -540,6 +541,7 @@ export function createInteractions(
     cancel,
     setTool,
     getTool: () => tool,
+    soilPoint,
     dispose() {
       cancel();
       controller.abort();

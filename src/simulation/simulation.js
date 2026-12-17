@@ -218,6 +218,8 @@ export const resetExperiment = (state) => ({
     ...p,
     position: { ...p.position },
     health: 70,
+    sleeping: false,
+    gainToday: 0,
     growth: 20,
     lastChange: null,
     criticalDays: 0,
@@ -225,7 +227,7 @@ export const resetExperiment = (state) => ({
     diedOnDay: null,
   })),
 });
-export function nextDay(state) {
+export function drySoil(state, days) {
   if (state.plants.length === 0) return state;
   const moisture = state.moisture.map((value, i) => {
     const point = SOIL_POINTS[i];
@@ -235,42 +237,70 @@ export function nextDay(state) {
       const d = Math.hypot(point.x - p.position.x, point.z - p.position.z);
       return sum + (d < 0.5 ? 2 * (1 - d / 0.5) : 0);
     }, 0);
-    return clamp(value - evaporation - uptake, 0, 100);
+    return clamp(value - (evaporation + uptake) * days, 0, 100);
   });
-  const next = {
-    ...state,
-    day: state.day + 1,
-    moisture,
-    soilMoisture: averageMoisture(moisture),
-  };
+  return { ...state, moisture, soilMoisture: averageMoisture(moisture) };
+}
+
+function growthRate(health, comfort) {
+  return health < 40 ? 0 : comfort >= 0.8 ? 8 : comfort >= 0.55 ? 3 : 0;
+}
+
+// Growth accrues between care actions; only health and critical streaks settle at midnight.
+export function growFor(state, days) {
+  const next = drySoil(state, days);
+  return { ...next, plants: next.plants.map(plant => {
+    if (plant.dead || plant.sleeping || plant.growth >= 100) return plant;
+    const { comfort } = conditionsFor(next, plant);
+    const gain = Math.min(100 - plant.growth, growthRate(plant.health, comfort) * days);
+    return { ...plant, growth: plant.growth + gain, gainToday: (plant.gainToday || 0) + gain };
+  }) };
+}
+
+export function settleDay(state, natural, allowDeath = true) {
+  const next = { ...state, day: state.day + 1 };
   next.plants = state.plants.map((plant) => {
     if (plant.dead) return plant;
     const { comfort, moisture, light } = conditionsFor(next, plant);
+    const delta = Math.round(20 * (comfort - 0.75));
     const health = clamp(
-      plant.health + Math.round(20 * (comfort - 0.75)),
-      15,
-      100,
+      plant.health + (natural && delta < 0 ? Math.ceil(delta / 2) : delta), 15, 100,
     );
-    const increment =
-      health < 40 ? 0 : comfort >= 0.8 ? 8 : comfort >= 0.55 ? 3 : 0;
-    const criticalDays =
-      health < CRITICAL_HEALTH ? (plant.criticalDays || 0) + 1 : 0;
-    const dead = criticalDays >= DEATH_AFTER_DAYS;
+    const increment = natural ? 0 : growthRate(health, comfort);
+    const criticalDays = health < CRITICAL_HEALTH ? (plant.criticalDays || 0) + 1 : 0;
+    const exhausted = criticalDays >= DEATH_AFTER_DAYS;
+    const dead = exhausted && allowDeath;
+    const sleeping = exhausted && !allowDeath && comfort < 0.8;
     const finalHealth = dead ? 0 : health;
     return {
       ...plant,
       health: finalHealth,
       criticalDays,
+      sleeping,
+      gainToday: 0,
       dead,
       diedOnDay: dead ? next.day : null,
       growth: clamp(plant.growth + increment, 0, 100),
       lastChange: {
         day: next.day,
         health: finalHealth - plant.health,
-        growth: Math.min(100 - plant.growth, increment),
+        growth: Math.round((plant.gainToday || 0) + Math.min(100 - plant.growth, increment)),
         reason: environmentalReason(plant.species, moisture, light),
       },
     };
   });
   return next;
+}
+
+export function nextDay(state) {
+  if (!state.plants.length) return state;
+  return settleDay(drySoil(state, 1), false);
+}
+
+export function wakePlants(state) {
+  if (!state.plants.some(p => p.sleeping)) return state;
+  return { ...state, plants: state.plants.map(p => {
+    if (!p.sleeping || conditionsFor(state, p).comfort < 0.75) return p;
+    return { ...p, sleeping: false, criticalDays: 0, health: Math.max(p.health, CRITICAL_HEALTH + 5) };
+  }) };
 }

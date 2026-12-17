@@ -6,7 +6,7 @@ const flower =
   '<svg viewBox="0 0 60 60" fill="none" aria-hidden="true"><path d="M30 21C18 1 2 20 20 30 0 43 20 59 30 40c12 20 29 0 10-10 20-12 1-30-10-9Z" fill="currentColor"/><circle cx="30" cy="30" r="7" fill="#fff4c9"/></svg>';
 export function createUI(root) {
   root.innerHTML = `
- <header class="masthead"><a class="brand" href="./" aria-label="Pocket Terrarium home"><span class="brand-sticker">${icon("jar")}</span><div><h1>Pocket Terrarium<span class="title-spark">✳</span></h1><p>A tiny world shaped by your choices.</p></div></a><details class="help-menu"><summary>${icon("hand")}A little help</summary><div><strong>Make yourself a little garden.</strong><p>Drag the can to water a patch. Drag the light spot on the soil; click the lamp for range and intensity. Plant one to five, including repeats. Then try Next Day. Hold the right mouse button and drag to rotate; two fingers on touch screens.</p><p>Click a tool, then a spot for an alternative to dragging. For keyboard planting, select a card, then use arrow keys and Enter. Esc cancels.</p></div></details></header>
+ <header class="masthead"><a class="brand" href="#app" aria-label="Pocket Terrarium home"><span class="brand-sticker">${icon("jar")}</span><div><h1>Pocket Terrarium<span class="title-spark">✳</span></h1><p>A tiny world shaped by your choices.</p></div></a><details class="help-menu"><summary>${icon("hand")}A little help</summary><div><strong>Make yourself a little garden.</strong><p>Drag the can to water a patch. Drag the light spot on the soil; click the lamp for range and intensity. Plant one to five, including repeats. Real time follows your clock. Choose Manual to use Next Day. Hold the right mouse button and drag to rotate; two fingers on touch screens.</p><p>Click a tool, then a spot for an alternative to dragging. For keyboard planting, select a card, then use arrow keys and Enter. Esc cancels. In mini view, drag a leaf to tug it or double-click the jar to return.</p></div></details></header>
  <main class="workspace">
  <div class="collection-shell"><aside id="plant-collection" class="collection paper-panel"><div class="panel-title"><span class="title-leaf">${icon("leaf")}</span><h2>Pick a plant</h2><button id="collection-close" class="icon-button" type="button" aria-label="Collapse plant collection" data-tooltip="Collapse plant collection">${icon("close")}</button></div><p id="collection-instruction" class="section-note">Drag a card onto the soil. Or click a card, then the soil.</p><div class="plant-grid">${Object.entries(
    SPECIES,
@@ -33,7 +33,7 @@ export function createUI(root) {
 <div id="scene-loading" class="scene-loading">Making a little room for nature…</div></div>
  <p id="placement-help" class="placement-help" role="status" hidden>Plant selected</p>
 </section>
- <aside class="environment-column"><section class="environment paper-panel" aria-labelledby="environment-title"><div class="panel-title"><span class="title-sun">${icon("sun")}</span><h2 id="environment-title">Feeling good?</h2></div><details id="metrics-guide" class="metrics-guide" hidden><summary>What do the numbers mean?</summary><p><strong>Comfort now</strong> responds to water and light here. <strong>Health</strong> is the plant’s current condition. <strong>Growth</strong> is its accumulated development. Health and growth update after Next Day; “Last day” records what already happened, not a forecast.</p></details><div id="plant-conditions"></div></section> <div class="day-controls"><div class="day-counter"><strong id="day-number">Day 01</strong></div><button id="next-day" type="button" class="primary-button" aria-describedby="next-day-hint" disabled><span>Next Day</span>${icon("arrow")}</button><div class="reset-actions"><button id="reset-button" type="button" class="icon-button" aria-label="Reset experiment" data-tooltip="Reset experiment">${icon("reset")}</button><button id="clear-button" type="button" class="icon-button" aria-label="Clear jar" data-tooltip="Clear jar">${icon("trash")}</button></div><p id="next-day-hint" class="next-day-hint">Plant at least one to begin.</p></div></aside>
+ <aside class="environment-column"><section class="environment paper-panel" aria-labelledby="environment-title"><div class="panel-title"><span class="title-sun">${icon("sun")}</span><h2 id="environment-title">Feeling good?</h2></div><details id="metrics-guide" class="metrics-guide" hidden><summary>What do the numbers mean?</summary><p><strong>Comfort now</strong> responds to water and light here. <strong>Health</strong> is the plant’s current condition. <strong>Growth</strong> is its accumulated development. In real time, growth is gradual and health updates at midnight. In manual mode, use Next Day; “Last day” records what already happened, not a forecast.</p></details><div id="plant-conditions"></div></section> <div class="day-controls"><div class="day-counter"><strong id="day-number">Day 01</strong></div><button id="next-day" type="button" class="primary-button" aria-describedby="next-day-hint" disabled><span>Next Day</span>${icon("arrow")}</button><div class="reset-actions"><button id="reset-button" type="button" class="icon-button" aria-label="Reset experiment" data-tooltip="Reset experiment">${icon("reset")}</button><button id="clear-button" type="button" class="icon-button" aria-label="Clear jar" data-tooltip="Clear jar">${icon("trash")}</button></div><p id="next-day-hint" class="next-day-hint">Plant at least one to begin.</p></div></aside>
  </main><div id="toast" class="toast" role="status" aria-live="polite" hidden></div><div id="drag-cursor" class="drag-cursor" hidden><img alt=""/><span></span></div><dialog id="confirm-dialog"><form method="dialog"><span class="dialog-flower">${flower}</span><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="dialog-actions"><button type="submit" class="secondary-button" value="cancel">Keep growing</button><button id="confirm-action" type="submit" class="primary-button" value="confirm">Reset</button></div></form></dialog>`;
   const $ = (selector) => root.querySelector(selector);
   const hintController = new AbortController();
@@ -140,7 +140,7 @@ export function createUI(root) {
     $("#next-day").disabled = state.plants.length === 0 || busy;
     $("#next-day").dataset.tooltip =
       state.plants.length === 0 ? "Plant at least one to begin" : "";
-    $("#next-day span").textContent = busy ? "Growing…" : "Next Day";
+    $("#next-day span").textContent = busy ? "Growing…" : document.documentElement.classList.contains("realtime") ? "Real time" : "Next Day";
     for (const id of [
       "reset-button",
       "clear-button",
@@ -191,7 +191,7 @@ export function createUI(root) {
         card.setAttribute("aria-label", `${SPECIES[plant.species].name} ${plant.id.split("-")[1]} status; focus to locate this plant`);
         card.dataset.condition = plant.id;
         card.dataset.plantSpecies = plant.species;
-        card.innerHTML = `<div class="condition-top"><h4>${SPECIES[plant.species].name} <small>#${plant.id.split("-")[1]}</small><button type="button" class="plant-remove" data-remove="${plant.id}" aria-label="Remove ${SPECIES[plant.species].name} ${plant.id.split("-")[1]}" data-tooltip="Remove plant">×</button></h4><div class="comfort-value"><span>Comfort now</span><strong><b>0</b>%</strong><em class="death-label" hidden>Dead</em></div></div><div class="meter" role="meter" aria-label="Current comfort of ${SPECIES[plant.species].name} ${plant.id.split("-")[1]}" aria-valuemin="0" aria-valuemax="100"><div></div></div><div class="condition-middle"><span class="status-badge"></span></div><div class="live-advice"></div><div class="local-values"><span class="health-value">${icon("heart")}<span>Health</span><strong>70</strong></span><span class="growth-value" data-tooltip="Accumulated growth; updates after Next Day">${icon("leaf")}<span>Growth</span><b></b><small>%</small></span></div><p class="daily-change" hidden></p>`;
+        card.innerHTML = `<div class="condition-top"><h4>${SPECIES[plant.species].name} <small>#${plant.id.split("-")[1]}</small><button type="button" class="plant-remove" data-remove="${plant.id}" aria-label="Remove ${SPECIES[plant.species].name} ${plant.id.split("-")[1]}" data-tooltip="Remove plant">×</button></h4><div class="comfort-value"><span>Comfort now</span><strong><b>0</b>%</strong><em class="death-label" hidden>Dead</em></div></div><div class="meter" role="meter" aria-label="Current comfort of ${SPECIES[plant.species].name} ${plant.id.split("-")[1]}" aria-valuemin="0" aria-valuemax="100"><div></div></div><div class="condition-middle"><span class="status-badge"></span></div><div class="live-advice"></div><div class="local-values"><span class="health-value">${icon("heart")}<span>Health</span><strong>70</strong></span><span class="growth-value" data-tooltip="Accumulated growth">${icon("leaf")}<span>Growth</span><b></b><small>%</small></span></div><p class="daily-change" hidden></p>`;
         conditions.append(card);
       }
       card.classList.toggle("is-linked", linkedPlant === plant.id);
@@ -217,7 +217,8 @@ export function createUI(root) {
       const advice = plant.dead
         ? [{ key: "dead", cause: `Dried out · Day ${String(plant.diedOnDay).padStart(2, "0")}` }]
         : liveAdvice(plant.species, c.moisture, c.light);
-      if (!plant.dead && plant.criticalDays > 0)
+      if (plant.sleeping) advice.unshift({ key: "sleep", cause: "Dormant · restore comfort" });
+      else if (!plant.dead && plant.criticalDays > 0)
         advice.unshift({ key: "critical", cause: "Critical" });
       const adviceHTML = advice
         .map((a) => `<p data-cause="${a.key}"><strong>${a.cause}</strong></p>`)
@@ -233,7 +234,7 @@ export function createUI(root) {
             ? "A little adjustment"
             : "Feeling stressed";
       card.querySelector(".health-value strong").textContent = plant.health;
-      card.querySelector(".growth-value b").textContent = plant.growth;
+      card.querySelector(".growth-value b").textContent = Math.round(plant.growth);
       card.querySelector("[data-remove]").disabled = busy;
       const note = card.querySelector(".daily-change");
       note.hidden = plant.dead || !plant.lastChange;

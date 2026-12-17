@@ -1,0 +1,79 @@
+/* The full garden and the desktop cutout share the same canvas. */
+.native .masthead { -webkit-app-region: drag; user-select:none; }
+.native .masthead :is(button,details,nav) { -webkit-app-region:no-drag; }
+.native .brand { pointer-events:none; }
+.garden-nav { margin:0 12px 0 auto; display:flex; gap:8px; align-items:center; }
+.garden-nav button, #pet-tools button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  font:600 13px "DM Sans", sans-serif; color:#51683f;
+  background:#fffbe8ee; border:1.5px solid #cdd6a4; border-radius:24px;
+  padding:9px 14px; white-space:nowrap;
+  transition:background .16s, transform .16s;
+}
+.garden-nav .icon { width:17px; height:17px; }
+.garden-nav #go-mini { background:#e6eead; border-color:#acbd72; }
+.garden-nav #hide-garden { width:30px; height:30px; font-size:21px; }
+.garden-nav button:hover, .garden-nav #go-mini:hover, #pet-tools button:hover { background:#f6e6ac; transform:translateY(-2px); }
+#clock-dialog { position:fixed; border:1px solid #dadcb1; color:#485936; background:#fff9df; border-radius:16px 8px 18px 10px; width:min(390px,94vw); padding:25px; box-shadow:0 12px 40px #48462438; text-align:left; }
+#clock-dialog::backdrop { background:#35412050; }
+#clock-dialog h2 { font:600 25px Fredoka; margin-bottom:18px; }
+#clock-dialog p { font:400 13px/1.5 "DM Sans"; margin:5px 0 15px 28px; color:#626e4d; }
+#clock-dialog label { display:flex; align-items:center; gap:8px; font-weight:700; }
+#clock-dialog .mortal { margin-left:24px; font-size:13px; }
+#clock-dialog input, #pet-tools input { accent-color:#739247; }
+#clock-dialog:has(input[value=manual]:checked) :is(.mortal,#rest-note) { display:none; }
+#clock-dialog .dialog-actions { margin-top:20px; }
+#clock-dialog .dialog-actions button { font-size:15px; padding:8px 18px; min-height:38px; }
+.realtime #next-day .icon { display:none; }
+.realtime #next-day span::before { content:"☀"; margin-right:9px; }
+.gust { z-index:3; position:absolute; top:47%; left:30%; width:0; pointer-events:none; }
+.gust i { display:block; width:56px; height:9px; margin:4px; border-top:3px solid #fffde3; filter:drop-shadow(0 1px 2px #668c6b88); border-radius:60% 50%; opacity:0; }
+.gust i:nth-child(2) { width:80px; margin-left:-22px; }
+.gust i:nth-child(3) { width:43px; margin-left:12px; }
+#pet-tools { display:none; }
+.pet, .pet body, .pet #app, .pet .workspace, .pet .terrarium-column, .pet #scene-container {
+  background:transparent; border:none; padding:0; margin:0; box-shadow:none;
+  min-height:0; min-width:0; max-height:none; max-width:none;
+}
+.pet body::before, .pet .masthead, .pet .collection-shell, .pet .environment-column,
+.pet .scene-heading, .pet .view-controls, .pet .scene-spark, .pet .keyboard-tools,
+.pet #light-handle, .pet #placement-preview, .pet #lamp-controls, .pet #tool-hover,
+.pet .interface-tooltip, .pet #placement-help { display:none !important; }
+.pet #app { position:relative; width:min(100vw,348px); height:min(100dvh,444px); margin:0 auto; user-select:none; }
+.pet .workspace, .pet .terrarium-column { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.pet #scene-container { position:absolute; inset:auto 0 0; width:100%; height:78.4%; flex:none; overflow:visible; }
+.pet #scene-container canvas { width:100%; height:100%; border:0; outline:none; }
+.pet #pet-tools {
+  display:block; position:absolute; top:10px; left:12px; right:12px; z-index:35;
+  padding:10px 12px 8px; border:1px solid #f4e8bd; border-radius:10px 9px 12px 7px;
+  color:#485d3a; background:radial-gradient(#d0cf9b47 .7px,transparent .9px) 0 0/6px 6px,#fff9defa;
+  box-shadow:0 4px 13px #3c47292a,inset 0 -2px #e7dbb075;
+  opacity:0; transform:translateY(7px); visibility:hidden; pointer-events:none;
+  transition:opacity .18s, transform .18s, visibility .18s;
+}
+.pet #pet-tools::before { content:""; position:absolute; width:62px; height:13px; left:calc(50% - 31px); top:-7px; transform:rotate(-4deg); background:repeating-linear-gradient(95deg,#b5ce83cb 0 6px,#c6d993c9 6px 8px); }
+.pet.pet-near #pet-tools, .pet:not(.native) #pet-tools { opacity:1; transform:none; pointer-events:auto; visibility:visible; }
+#pet-tools nav { display:flex; justify-content:space-between; gap:5px; }
+#pet-tools button { flex:1; border:0; font-size:11px; border-radius:10px; padding:4px 2px; flex-direction:column; gap:2px; background:#edf1cd; }
+#pet-tools #pet-water { background:#dbf0e5; color:#326d65; }
+#pet-tools #pet-lamp { background:#fff0b7; color:#886521; }
+#pet-tools #pet-open { background:#dce99f; }
+#pet-tools button[aria-pressed=true] { box-shadow:inset 0 0 0 2px currentColor; }
+#pet-tools .icon { width:21px; height:21px; }
+#pet-message { font:500 12px/1.25 "DM Sans"; text-align:center; margin-top:6px; }
+#pet-tuning { display:flex; gap:14px; padding:6px 1px 0; }
+#pet-tuning label { display:flex; font-size:11px; align-items:center; gap:4px; flex:1; min-width:0; }
+#pet-tuning input { width:0; flex:1; }
+.pet #toast { position:absolute; bottom:10px; font-size:12px; }
+@media (max-width:960px) {
+  .garden-nav { gap:4px; margin-right:5px; }
+  .garden-nav button { padding:8px; }
+  #garden-wind span { display:none; }
+}
+@media (max-width:740px) {
+  .garden-nav span, .brand p { display:none; }
+  .brand h1 { font-size:19px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .garden-nav button, .pet #pet-tools, #pet-tools button { transition:none; }
+}

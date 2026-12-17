@@ -2,6 +2,9 @@ import "./styles/main.css";
 import "./styles/desk.css";
 import "./styles/background.css";
 import "./styles/uiRefinements.css";
+import "./styles/companion.css";
+import { openGarden } from "./simulation/clock.js";
+import { createCompanion } from "./ui/companion.js";
 import { createUI } from "./ui/uiController.js";
 import { createScene } from "./scene/createScene.js";
 import { createInteractions } from "./interactions/plantDrag.js";
@@ -13,11 +16,12 @@ import {
   placementError,
   waterSoil,
   setLamp,
-  nextDay,
   resetExperiment,
 } from "./simulation/simulation.js";
 const ui = createUI(document.querySelector("#app"));
-let state = createInitialState(),
+const garden = openGarden(text => ui.toast(text));
+let state = garden.advance(),
+  companion, minuteTimer,
   busy = false,
   dayTimer,
   world,
@@ -25,13 +29,31 @@ let state = createInitialState(),
 const controller = new AbortController();
 const getState = () => state,
   isBusy = () => busy;
-function update(next) {
-  state = next;
+function paint() {
   world.sync();
   ui.render(state, busy);
+  companion?.render();
 }
+function update(next) {
+  const waking = state.plants.filter(p => p.sleeping);
+  state = garden.edit(next);
+  if (waking.some(old => state.plants.some(p => p.id === old.id && !p.sleeping)))
+    ui.toast("A sleepy plant woke up!");
+  paint();
+}
+function catchUp() {
+  const before = state;
+  state = garden.advance();
+  if (state !== before) paint();
+}
+function changeMode(natural, mortal) {
+  state = garden.mode(natural, mortal);
+  paint();
+}
+
 function onPlace(species, point, movingId = null) {
   if (busy) return;
+  state = garden.advance();
   const next = movingId
     ? movePlant(state, movingId, point)
     : plantAt(state, species, point);
@@ -44,11 +66,15 @@ function onPlace(species, point, movingId = null) {
   if (!movingId && next.plants.length === 5) ui.scheduleCollectionClose();
 }
 function onLamp(patch) {
-  if (!busy) update(setLamp(state, patch));
+  if (!busy) {
+    if (Date.now() - garden.data.at > 1000) state = garden.advance();
+    update(setLamp(state, patch));
+  }
 }
 
 function onWater(point) {
   if (busy || world.wateringCan.pouring) return;
+  state = garden.advance();
   const next = waterSoil(state, point);
   if (next === state) return;
   if (!next.moisture.some((value, i) => value > state.moisture[i] + 0.001)) {
@@ -57,6 +83,7 @@ function onWater(point) {
   }
   update(next);
   world.pour(point);
+  return true;
 }
 try {
   world = createScene(ui.$("#scene-container"), getState);
@@ -70,6 +97,15 @@ try {
   });
   ui.$("#scene-loading").hidden = true;
   ui.render(state, busy);
+  companion = createCompanion({ ui, world, interactions, garden, getState, changeMode, onWater, onLamp, isBusy, signal: controller.signal });
+  minuteTimer = setInterval(() => {
+    if (!document.hidden && garden.data.natural) catchUp();
+  }, 60000);
+  window.pocket?.onWake(catchUp);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) garden.flush();
+    else catchUp();
+  }, { signal: controller.signal });
   const listen = (id, type, fn) =>
     ui.$(id).addEventListener(type, fn, { signal: controller.signal });
   listen("#water-button", "click", () => interactions.setTool("water"));
@@ -91,19 +127,19 @@ try {
     const button = event.target.closest("[data-remove]");
     if (!button || busy) return;
     interactions.cancel();
-    update(removePlant(state, button.dataset.remove));
+    update(removePlant(garden.advance(), button.dataset.remove));
   });
   listen("#camera-reset", "click", () => world.resetCamera());
   listen("#next-day", "click", () => {
     if (busy || state.plants.length === 0) return;
     interactions.cancel();
     busy = true;
-    state = nextDay(state);
-    world.sync();
-    ui.render(state, busy);
+    state = garden.skip();
+    paint();
     dayTimer = setTimeout(() => {
       busy = false;
       ui.render(state, busy);
+      companion.render();
     }, 800);
   });
   for (const kind of ["reset", "clear"])
@@ -111,6 +147,7 @@ try {
       if (busy) return;
       interactions.cancel();
       ui.confirm(kind, () => {
+        garden.advance();
         update(
           kind === "reset" ? resetExperiment(state) : createInitialState(),
         );
@@ -129,14 +166,17 @@ try {
     { signal: controller.signal },
   );
 } catch (error) {
+  window.pocket?.mode(false);
   console.error("Terrarium could not start:", error);
   ui.$("#scene-loading").textContent =
     "The 3D view needs WebGL. Please enable hardware acceleration and reload.";
 }
 function dispose() {
   clearTimeout(dayTimer);
+  clearInterval(minuteTimer);
   controller.abort();
   interactions?.dispose();
+  garden.flush();
   world?.dispose();
   ui.dispose();
 }
